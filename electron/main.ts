@@ -1,6 +1,8 @@
 import { app, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { initDb, closeDb } from './db/db'
+import { registerSettingsAndDrawingIpc } from './ipc/registerIpc'
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -23,6 +25,14 @@ function createWindow(): BrowserWindow {
 
   win.on('ready-to-show', () => win.show())
 
+  if (is.dev) {
+    // Surface renderer console output in the main process log during development.
+    win.webContents.on('console-message', (_e, level, message) => {
+      const tag = level >= 3 ? 'ERROR' : level === 2 ? 'WARN' : 'LOG'
+      console.log(`[renderer:${tag}] ${message}`)
+    })
+  }
+
   win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
@@ -40,6 +50,10 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.forexchart.app')
 
+  // DB + IPC must be ready before any window can round-trip through the bridge.
+  initDb()
+  registerSettingsAndDrawingIpc()
+
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
@@ -53,4 +67,8 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('will-quit', () => {
+  closeDb()
 })
