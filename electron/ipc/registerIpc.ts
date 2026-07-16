@@ -3,12 +3,17 @@ import { IPC_CHANNELS } from '@shared/ipc'
 import type { Timeframe, Drawing } from '@shared/types'
 import { settingsRepo } from '../db/settingsRepo'
 import { drawingRepo } from '../db/drawingRepo'
+import { fetchCandles } from '../providers/providerManager'
 
-/**
- * Registers the IPC handlers available at this milestone. Candle and provider
- * handlers are wired in later milestones (M4/M5) alongside the provider layer.
- */
-export function registerSettingsAndDrawingIpc(): void {
+interface GetCandlesRequest {
+  symbol: string
+  timeframe: Timeframe
+  from: number
+  to: number
+}
+
+/** Registers every IPC handler. */
+export function registerIpc(): void {
   ipcMain.handle(IPC_CHANNELS.getSetting, (_e, key: string) => settingsRepo.get(key))
   ipcMain.handle(IPC_CHANNELS.setSetting, (_e, key: string, value: string) =>
     settingsRepo.set(key, value)
@@ -19,4 +24,8 @@ export function registerSettingsAndDrawingIpc(): void {
   )
   ipcMain.handle(IPC_CHANNELS.saveDrawing, (_e, d: Drawing) => drawingRepo.save(d))
   ipcMain.handle(IPC_CHANNELS.deleteDrawing, (_e, id: string) => drawingRepo.delete(id))
+
+  ipcMain.handle(IPC_CHANNELS.getCandles, (_e, req: GetCandlesRequest) =>
+    fetchCandles(req.symbol, req.timeframe, req.from, req.to)
+  )
 }

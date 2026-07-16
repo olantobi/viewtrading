@@ -2,7 +2,7 @@ import { app, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initDb, closeDb } from './db/db'
-import { registerSettingsAndDrawingIpc } from './ipc/registerIpc'
+import { registerIpc } from './ipc/registerIpc'
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -52,7 +52,7 @@ app.whenReady().then(() => {
 
   // DB + IPC must be ready before any window can round-trip through the bridge.
   initDb()
-  registerSettingsAndDrawingIpc()
+  registerIpc()
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

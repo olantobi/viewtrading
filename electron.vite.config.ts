@@ -34,7 +34,11 @@ export default defineConfig({
       alias: {
         '@': resolve(__dirname, 'src'),
         '@shared': shared
-      }
+      },
+      dedupe: ['react', 'react-dom']
+    },
+    optimizeDeps: {
+      include: ['react', 'react-dom', 'react-dom/client', 'zustand']
     },
     plugins: [react(), tailwindcss()],
     build: {
