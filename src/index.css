@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+
+/* Dark mode only — see theme colors in tailwind config below. */
+@theme {
+  --color-chart-bg: #111827;
+  --color-chart-grid: #1f2937;
+  --color-bull: #22c55e;
+  --color-bear: #ef4444;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
