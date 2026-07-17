@@ -3,11 +3,12 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initDb, closeDb } from './db/db'
 import { registerIpc } from './ipc/registerIpc'
+import { loadWindowBounds, trackWindowBounds } from './windowState'
 
 function createWindow(): BrowserWindow {
+  const bounds = loadWindowBounds()
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    ...bounds,
     minWidth: 800,
     minHeight: 600,
     show: false,
@@ -24,6 +25,7 @@ function createWindow(): BrowserWindow {
   })
 
   win.on('ready-to-show', () => win.show())
+  trackWindowBounds(win)
 
   if (is.dev) {
     // Surface renderer console output in the main process log during development.

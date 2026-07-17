@@ -4,6 +4,8 @@ import { SettingsModal } from './components/SettingsModal'
 import { SymbolSearch } from './components/SymbolSearch'
 import { TimeframeSwitcher } from './components/TimeframeSwitcher'
 import { DrawingToolbar } from './components/DrawingToolbar'
+import { Notice } from './components/Notice'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { useChartStore } from './stores/chartStore'
 import { useProviderStore } from './stores/providerStore'
 
@@ -12,8 +14,7 @@ export default function App(): JSX.Element {
   const timeframe = useChartStore((s) => s.timeframe)
   const candles = useChartStore((s) => s.candles)
   const loading = useChartStore((s) => s.loading)
-  const error = useChartStore((s) => s.error)
-  const loadCandles = useChartStore((s) => s.loadCandles)
+  const init = useChartStore((s) => s.init)
 
   const providerStatus = useProviderStore((s) => s.status)
   const refreshProvider = useProviderStore((s) => s.refresh)
@@ -22,8 +23,8 @@ export default function App(): JSX.Element {
 
   useEffect(() => {
     void refreshProvider()
-    void loadCandles()
-  }, [refreshProvider, loadCandles])
+    void init()
+  }, [refreshProvider, init])
 
   return (
     <div className="flex h-full w-full flex-col bg-chart-bg text-gray-300">
@@ -32,7 +33,6 @@ export default function App(): JSX.Element {
         <TimeframeSwitcher />
         <DrawingToolbar />
         {loading && <span className="text-xs text-yellow-400">loading…</span>}
-        {error && <span className="text-xs text-bear">error: {error}</span>}
         <span className="ml-auto flex items-center gap-3">
           <span className="text-xs text-gray-600">{candles.length} candles</span>
           <span
@@ -58,8 +58,11 @@ export default function App(): JSX.Element {
           </button>
         </span>
       </header>
-      <main className="min-h-0 flex-1">
-        <Chart candles={candles} symbol={symbol} timeframe={timeframe} />
+      <main className="relative min-h-0 flex-1">
+        <ErrorBoundary>
+          <Chart candles={candles} symbol={symbol} timeframe={timeframe} />
+        </ErrorBoundary>
+        <Notice />
       </main>
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>

@@ -98,7 +98,7 @@ export class DrawingManager implements DrawingSource {
     if (!this.selectedId) return
     const id = this.selectedId
     this.drawings = this.drawings.filter((d) => d.id !== id)
-    void window.api.deleteDrawing(id)
+    window.api.deleteDrawing(id).catch((e) => console.error('deleteDrawing failed', e))
     this.select(null)
     this.callbacks.onCountChange(this.drawings.length)
     this.requestUpdate()
@@ -298,7 +298,7 @@ export class DrawingManager implements DrawingSource {
     this.drawings.push(d)
     this.select(d.id)
     this.callbacks.onCountChange(this.drawings.length)
-    void window.api.saveDrawing(d)
+    window.api.saveDrawing(d).catch((e) => console.error('saveDrawing failed', e))
     this.requestUpdate()
   }
 
@@ -315,7 +315,7 @@ export class DrawingManager implements DrawingSource {
     const snapshot: Drawing = { ...d, points: d.points.map((p) => ({ ...p })) }
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null
-      void window.api.saveDrawing(snapshot)
+      window.api.saveDrawing(snapshot).catch((e) => console.error('saveDrawing failed', e))
     }, PERSIST_DEBOUNCE)
   }
 
@@ -325,6 +325,10 @@ export class DrawingManager implements DrawingSource {
       this.persistTimer = null
     }
     const d = this.drawings.find((x) => x.id === this.selectedId)
-    if (d) void window.api.saveDrawing({ ...d, points: d.points.map((p) => ({ ...p })) })
+    if (d) {
+      window.api
+        .saveDrawing({ ...d, points: d.points.map((p) => ({ ...p })) })
+        .catch((e) => console.error('saveDrawing failed', e))
+    }
   }
 }
