@@ -9,13 +9,15 @@ import {
   type CandlestickData,
   type UTCTimestamp
 } from 'lightweight-charts'
-import type { Candle } from '@shared/types'
+import type { Candle, Timeframe } from '@shared/types'
 import { CHART_COLORS } from './chartTheme'
+import { DrawingManager } from './drawings/DrawingManager'
+import { useDrawingStore } from '@/stores/drawingStore'
 
 interface ChartProps {
   candles: Candle[]
-  /** Called once the chart + series exist, so parents can attach primitives. */
-  onReady?: (chart: IChartApi, series: ISeriesApi<'Candlestick'>) => void
+  symbol: string
+  timeframe: Timeframe
 }
 
 function toCandlestickData(candles: Candle[]): CandlestickData[] {
@@ -29,16 +31,15 @@ function toCandlestickData(candles: Candle[]): CandlestickData[] {
 }
 
 /**
- * Empty-capable candlestick chart. Owns the Lightweight Charts instance,
- * resizes with its container via ResizeObserver, and calls chart.remove() on
+ * Candlestick chart with an attached drawing layer. Owns the Lightweight Charts
+ * instance + DrawingManager, resizes via ResizeObserver, and tears both down on
  * unmount (the library leaks otherwise).
  */
-export function Chart({ candles, onReady }: ChartProps): JSX.Element {
+export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
-  const onReadyRef = useRef(onReady)
-  onReadyRef.current = onReady
+  const managerRef = useRef<DrawingManager | null>(null)
 
   useEffect(() => {
     const container = containerRef.current
@@ -62,11 +63,7 @@ export function Chart({ candles, onReady }: ChartProps): JSX.Element {
         horzLine: { color: CHART_COLORS.crosshair, labelBackgroundColor: CHART_COLORS.border }
       },
       rightPriceScale: { borderColor: CHART_COLORS.border },
-      timeScale: {
-        borderColor: CHART_COLORS.border,
-        timeVisible: true,
-        secondsVisible: false
-      }
+      timeScale: { borderColor: CHART_COLORS.border, timeVisible: true, secondsVisible: false }
     })
 
     const series = chart.addSeries(CandlestickSeries, {
@@ -80,7 +77,16 @@ export function Chart({ candles, onReady }: ChartProps): JSX.Element {
 
     chartRef.current = chart
     seriesRef.current = series
-    onReadyRef.current?.(chart, series)
+
+    const store = useDrawingStore.getState()
+    const manager = new DrawingManager(chart, series, container, {
+      getTool: () => useDrawingStore.getState().tool,
+      onToolConsumed: () => useDrawingStore.getState().setTool('cursor'),
+      onSelectionChange: (id) => useDrawingStore.getState().setSelectedId(id),
+      onCountChange: (n) => useDrawingStore.getState().setCount(n)
+    })
+    managerRef.current = manager
+    store.setManager(manager)
 
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
@@ -90,6 +96,9 @@ export function Chart({ candles, onReady }: ChartProps): JSX.Element {
 
     return () => {
       ro.disconnect()
+      manager.destroy()
+      useDrawingStore.getState().setManager(null)
+      managerRef.current = null
       chart.remove()
       chartRef.current = null
       seriesRef.current = null
@@ -103,6 +112,11 @@ export function Chart({ candles, onReady }: ChartProps): JSX.Element {
     series.setData(toCandlestickData(candles))
     if (candles.length > 0) chartRef.current?.timeScale().fitContent()
   }, [candles])
+
+  // Load drawings for the active symbol/timeframe.
+  useEffect(() => {
+    void managerRef.current?.loadFor(symbol, timeframe)
+  }, [symbol, timeframe])
 
   return <div ref={containerRef} className="h-full w-full" />
 }
