@@ -49,3 +49,28 @@ native modules for the Electron ABI.
 | `npm run typecheck` | `tsc --noEmit` for main + renderer             |
 | `npm run lint`      | ESLint                                         |
 | `npm run build:mac` | Package a macOS `.dmg` / `.zip`                |
+
+## Packaging (macOS)
+
+`npm run build:mac` produces `release/Forex Chart-<version>-arm64.dmg` and a
+matching `.zip` (Apple Silicon). The native `better-sqlite3` binary is unpacked
+from the asar archive so it loads at runtime.
+
+The build is **not code-signed or notarized** (personal use). macOS Gatekeeper
+will block it on first launch. To open it:
+
+- Right-click the app → **Open** → **Open** in the dialog, **or**
+- Clear the quarantine attribute:
+
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/Forex Chart.app"
+  ```
+
+Windows/Linux targets are out of scope.
+
+## First-run: connecting OANDA
+
+The app runs offline against a deterministic mock provider with no setup. To use
+real data, open **Settings (⚙)**, choose the environment (practice/live), and
+paste an OANDA API token. It is stored encrypted via the OS keychain and never
+leaves the main process.

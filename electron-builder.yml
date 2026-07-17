@@ -1,0 +1,25 @@
+appId: com.forexchart.app
+productName: Forex Chart
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+# Native modules must live outside the asar archive so their .node binaries load.
+asarUnpack:
+  - '**/*.node'
+  - node_modules/better-sqlite3/**
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+    - target: zip
+      arch: arm64
+  category: public.app-category.finance
+  # Personal use: not code-signed / notarized (see README for the Gatekeeper step).
+  identity: null
+  darkModeSupport: true
+dmg:
+  title: ${productName}
+# Windows/Linux are intentionally out of scope.
