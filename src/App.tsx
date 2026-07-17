@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Chart } from './charts/Chart'
 import { SettingsModal } from './components/SettingsModal'
+import { SymbolSearch } from './components/SymbolSearch'
+import { TimeframeSwitcher } from './components/TimeframeSwitcher'
 import { useChartStore } from './stores/chartStore'
 import { useProviderStore } from './stores/providerStore'
-import { toDisplaySymbol } from '@shared/symbols'
 
 export default function App(): JSX.Element {
-  const symbol = useChartStore((s) => s.symbol)
-  const timeframe = useChartStore((s) => s.timeframe)
   const candles = useChartStore((s) => s.candles)
   const loading = useChartStore((s) => s.loading)
   const error = useChartStore((s) => s.error)
@@ -26,8 +25,8 @@ export default function App(): JSX.Element {
   return (
     <div className="flex h-full w-full flex-col bg-chart-bg text-gray-300">
       <header className="flex h-10 shrink-0 items-center gap-3 border-b border-gray-800 px-3 text-sm">
-        <span className="font-semibold">{toDisplaySymbol(symbol)}</span>
-        <span className="text-gray-500">{timeframe}</span>
+        <SymbolSearch />
+        <TimeframeSwitcher />
         {loading && <span className="text-xs text-yellow-400">loading…</span>}
         {error && <span className="text-xs text-bear">error: {error}</span>}
         <span className="ml-auto flex items-center gap-3">
