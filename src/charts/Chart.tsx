@@ -20,6 +20,9 @@ interface ChartProps {
   timeframe: Timeframe
 }
 
+/** How often to poll the current forming candle for live price updates. */
+const LIVE_POLL_MS = 5000
+
 function toCandlestickData(candles: Candle[]): CandlestickData[] {
   return candles.map((c) => ({
     time: c.time as UTCTimestamp,
@@ -105,17 +108,56 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
     }
   }, [])
 
+  // Fit the view once per symbol/timeframe. Reset the flags when either changes
+  // so live updates (below) never yank the user's pan/zoom.
+  const fittedRef = useRef(false)
+  const hasDataRef = useRef(false)
+  useEffect(() => {
+    fittedRef.current = false
+    hasDataRef.current = false
+  }, [symbol, timeframe])
+
   // Push candle updates without recreating the chart.
   useEffect(() => {
     const series = seriesRef.current
     if (!series) return
     series.setData(toCandlestickData(candles))
-    if (candles.length > 0) chartRef.current?.timeScale().fitContent()
+    hasDataRef.current = candles.length > 0
+    if (candles.length > 0 && !fittedRef.current) {
+      chartRef.current?.timeScale().fitContent()
+      fittedRef.current = true
+    }
   }, [candles])
 
   // Load drawings for the active symbol/timeframe.
   useEffect(() => {
     void managerRef.current?.loadFor(symbol, timeframe)
+  }, [symbol, timeframe])
+
+  // Live updates: poll the current forming candle and update only the last bar.
+  useEffect(() => {
+    let active = true
+    const poll = async (): Promise<void> => {
+      try {
+        const c = await window.api.getLiveCandle(symbol, timeframe)
+        if (!active || !c || !hasDataRef.current) return
+        seriesRef.current?.update({
+          time: c.time as UTCTimestamp,
+          open: c.open,
+          high: c.high,
+          low: c.low,
+          close: c.close
+        })
+      } catch {
+        // Live updates are best-effort; ignore transient failures.
+      }
+    }
+    void poll()
+    const id = setInterval(poll, LIVE_POLL_MS)
+    return () => {
+      active = false
+      clearInterval(id)
+    }
   }, [symbol, timeframe])
 
   return <div ref={containerRef} className="h-full w-full" />

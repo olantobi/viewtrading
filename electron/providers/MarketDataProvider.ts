@@ -7,4 +7,9 @@ import type { Candle, Timeframe } from '@shared/types'
 export interface MarketDataProvider {
   readonly name: 'mock' | 'oanda'
   getCandles(symbol: string, timeframe: Timeframe, from: number, to: number): Promise<Candle[]>
+  /**
+   * The latest candle for live display — INCLUDING the still-forming one — or
+   * null if unsupported/unavailable. Best-effort: must not throw. Never cached.
+   */
+  getLatestCandle?(symbol: string, timeframe: Timeframe): Promise<Candle | null>
 }

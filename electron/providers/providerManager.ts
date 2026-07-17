@@ -44,6 +44,15 @@ export async function fetchCandles(
   return getCachedCandles(getActiveSource(), getActiveProvider(), symbol, timeframe, from, to)
 }
 
+/** The current (possibly forming) candle for live updates; null if unsupported. */
+export async function fetchLiveCandle(
+  symbol: string,
+  timeframe: Timeframe
+): Promise<Candle | null> {
+  const provider = getActiveProvider()
+  return provider.getLatestCandle ? provider.getLatestCandle(symbol, timeframe) : null
+}
+
 export function getProviderStatus(): ProviderStatus {
   const hasToken = tokenStore.has()
   return {

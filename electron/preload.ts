@@ -7,6 +7,8 @@ import type { Candle, Drawing, Timeframe, OandaEnvironment } from '@shared/types
 // database, network, or filesystem access is ever exposed directly.
 const api: IpcApi = {
   getCandles: (req) => ipcRenderer.invoke(IPC_CHANNELS.getCandles, req) as Promise<Candle[]>,
+  getLiveCandle: (symbol: string, timeframe: Timeframe) =>
+    ipcRenderer.invoke(IPC_CHANNELS.getLiveCandle, symbol, timeframe) as Promise<Candle | null>,
   listDrawings: (symbol: string, timeframe: Timeframe) =>
     ipcRenderer.invoke(IPC_CHANNELS.listDrawings, symbol, timeframe) as Promise<Drawing[]>,
   saveDrawing: (d: Drawing) =>

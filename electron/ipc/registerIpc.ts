@@ -5,6 +5,7 @@ import { settingsRepo } from '../db/settingsRepo'
 import { drawingRepo } from '../db/drawingRepo'
 import {
   fetchCandles,
+  fetchLiveCandle,
   getProviderStatus,
   setOandaToken,
   hasOandaToken,
@@ -41,6 +42,10 @@ export function registerIpc(): void {
       throw err
     }
   })
+
+  ipcMain.handle(IPC_CHANNELS.getLiveCandle, (_e, symbol: string, timeframe: Timeframe) =>
+    fetchLiveCandle(symbol, timeframe)
+  )
 
   ipcMain.handle(IPC_CHANNELS.getProviderStatus, () => getProviderStatus())
   ipcMain.handle(IPC_CHANNELS.setOandaToken, (_e, token: string) => setOandaToken(token))

@@ -11,6 +11,8 @@ export interface IpcApi {
     from: number
     to: number
   }): Promise<Candle[]>
+  /** The current (possibly still-forming) candle for live updates, or null. */
+  getLiveCandle(symbol: string, timeframe: Timeframe): Promise<Candle | null>
   listDrawings(symbol: string, timeframe: Timeframe): Promise<Drawing[]>
   saveDrawing(d: Drawing): Promise<Drawing>
   deleteDrawing(id: string): Promise<void>
@@ -26,6 +28,7 @@ export interface IpcApi {
 /** Channel names, kept in one place to avoid string drift. */
 export const IPC_CHANNELS = {
   getCandles: 'candles:get',
+  getLiveCandle: 'candles:live',
   listDrawings: 'drawings:list',
   saveDrawing: 'drawings:save',
   deleteDrawing: 'drawings:delete',

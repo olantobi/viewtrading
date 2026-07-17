@@ -89,6 +89,33 @@ export class OandaProvider implements MarketDataProvider {
     return out
   }
 
+  /**
+   * The most recent candle including the still-forming one (for live display).
+   * Best-effort: returns null on any failure instead of throwing, and the
+   * result is never cached (it isn't final yet).
+   */
+  async getLatestCandle(symbol: string, timeframe: Timeframe): Promise<Candle | null> {
+    const token = this.getToken()
+    if (!token) return null
+    const host = HOSTS[this.getEnvironment()]
+    const url = `${host}/v3/instruments/${symbol}/candles?granularity=${timeframe}&price=M&count=1`
+    try {
+      const body = await this.request(url, token)
+      const c = body.candles[body.candles.length - 1]
+      if (!c || !c.mid) return null
+      return {
+        time: Math.floor(Number(c.time)),
+        open: Number(c.mid.o),
+        high: Number(c.mid.h),
+        low: Number(c.mid.l),
+        close: Number(c.mid.c),
+        volume: c.volume
+      }
+    } catch {
+      return null
+    }
+  }
+
   private async request(url: string, token: string): Promise<OandaCandlesResponse> {
     let attempt = 0
     for (;;) {
