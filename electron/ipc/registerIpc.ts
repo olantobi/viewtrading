@@ -1,9 +1,16 @@
 import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc'
-import type { Timeframe, Drawing } from '@shared/types'
+import type { Timeframe, Drawing, OandaEnvironment } from '@shared/types'
 import { settingsRepo } from '../db/settingsRepo'
 import { drawingRepo } from '../db/drawingRepo'
-import { fetchCandles } from '../providers/providerManager'
+import {
+  fetchCandles,
+  getProviderStatus,
+  setOandaToken,
+  hasOandaToken,
+  setOandaEnvironment
+} from '../providers/providerManager'
+import { isProviderError } from '../providers/errors'
 
 interface GetCandlesRequest {
   symbol: string
@@ -25,7 +32,20 @@ export function registerIpc(): void {
   ipcMain.handle(IPC_CHANNELS.saveDrawing, (_e, d: Drawing) => drawingRepo.save(d))
   ipcMain.handle(IPC_CHANNELS.deleteDrawing, (_e, id: string) => drawingRepo.delete(id))
 
-  ipcMain.handle(IPC_CHANNELS.getCandles, (_e, req: GetCandlesRequest) =>
-    fetchCandles(req.symbol, req.timeframe, req.from, req.to)
+  ipcMain.handle(IPC_CHANNELS.getCandles, async (_e, req: GetCandlesRequest) => {
+    try {
+      return await fetchCandles(req.symbol, req.timeframe, req.from, req.to)
+    } catch (err) {
+      // Preserve the typed kind across the IPC boundary via the error message.
+      if (isProviderError(err)) throw new Error(`${err.kind}: ${err.message}`)
+      throw err
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.getProviderStatus, () => getProviderStatus())
+  ipcMain.handle(IPC_CHANNELS.setOandaToken, (_e, token: string) => setOandaToken(token))
+  ipcMain.handle(IPC_CHANNELS.hasOandaToken, () => hasOandaToken())
+  ipcMain.handle(IPC_CHANNELS.setOandaEnvironment, (_e, env: OandaEnvironment) =>
+    setOandaEnvironment(env)
   )
 }

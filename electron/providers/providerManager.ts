@@ -1,13 +1,29 @@
-import type { Candle, Timeframe } from '@shared/types'
+import type { Candle, Timeframe, OandaEnvironment } from '@shared/types'
+import type { ProviderStatus } from '@shared/ipc'
+import { SETTING_KEYS } from '@shared/ipc'
 import type { MarketDataProvider } from './MarketDataProvider'
 import { MockProvider } from './MockProvider'
+import { OandaProvider } from './OandaProvider'
+import { tokenStore } from '../security/tokenStore'
+import { settingsRepo } from '../db/settingsRepo'
 
-// The active market-data provider. Milestone 4 ships the mock only; the OANDA
-// provider and mock/live selection are added in Milestone 5.
 const mock = new MockProvider()
 
+function getEnvironment(): OandaEnvironment {
+  return settingsRepo.get(SETTING_KEYS.oandaEnvironment) === 'live' ? 'live' : 'practice'
+}
+
+const oanda = new OandaProvider({
+  getToken: () => tokenStore.get(),
+  getEnvironment
+})
+
+/**
+ * Uses OANDA when a token is configured, otherwise the offline mock. This keeps
+ * the app fully runnable with no credentials (Development Principles).
+ */
 export function getActiveProvider(): MarketDataProvider {
-  return mock
+  return tokenStore.has() ? oanda : mock
 }
 
 export async function fetchCandles(
@@ -17,4 +33,26 @@ export async function fetchCandles(
   to: number
 ): Promise<Candle[]> {
   return getActiveProvider().getCandles(symbol, timeframe, from, to)
+}
+
+export function getProviderStatus(): ProviderStatus {
+  const hasToken = tokenStore.has()
+  return {
+    active: hasToken ? 'oanda' : 'mock',
+    environment: getEnvironment(),
+    hasToken,
+    online: true
+  }
+}
+
+export function setOandaToken(token: string): void {
+  tokenStore.set(token)
+}
+
+export function hasOandaToken(): boolean {
+  return tokenStore.has()
+}
+
+export function setOandaEnvironment(env: OandaEnvironment): void {
+  settingsRepo.set(SETTING_KEYS.oandaEnvironment, env)
 }

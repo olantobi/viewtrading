@@ -1,6 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Chart } from './charts/Chart'
+import { SettingsModal } from './components/SettingsModal'
 import { useChartStore } from './stores/chartStore'
+import { useProviderStore } from './stores/providerStore'
 import { toDisplaySymbol } from '@shared/symbols'
 
 export default function App(): JSX.Element {
@@ -11,9 +13,15 @@ export default function App(): JSX.Element {
   const error = useChartStore((s) => s.error)
   const loadCandles = useChartStore((s) => s.loadCandles)
 
+  const providerStatus = useProviderStore((s) => s.status)
+  const refreshProvider = useProviderStore((s) => s.refresh)
+
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
   useEffect(() => {
+    void refreshProvider()
     void loadCandles()
-  }, [loadCandles])
+  }, [refreshProvider, loadCandles])
 
   return (
     <div className="flex h-full w-full flex-col bg-chart-bg text-gray-300">
@@ -22,11 +30,35 @@ export default function App(): JSX.Element {
         <span className="text-gray-500">{timeframe}</span>
         {loading && <span className="text-xs text-yellow-400">loading…</span>}
         {error && <span className="text-xs text-bear">error: {error}</span>}
-        <span className="ml-auto text-xs text-gray-600">{candles.length} candles</span>
+        <span className="ml-auto flex items-center gap-3">
+          <span className="text-xs text-gray-600">{candles.length} candles</span>
+          <span
+            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+              providerStatus?.active === 'oanda'
+                ? 'bg-green-900/50 text-bull'
+                : 'bg-yellow-900/40 text-yellow-400'
+            }`}
+            title={
+              providerStatus?.active === 'oanda'
+                ? `OANDA (${providerStatus.environment})`
+                : 'Mock provider — no OANDA token'
+            }
+          >
+            {providerStatus?.active === 'oanda' ? `OANDA · ${providerStatus.environment}` : 'MOCK'}
+          </span>
+          <button
+            className="text-gray-400 hover:text-gray-200"
+            onClick={() => setSettingsOpen(true)}
+            title="Settings"
+          >
+            ⚙
+          </button>
+        </span>
       </header>
       <main className="min-h-0 flex-1">
         <Chart candles={candles} />
       </main>
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
 }
