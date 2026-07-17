@@ -4,6 +4,7 @@ import {
   CandlestickSeries,
   ColorType,
   CrosshairMode,
+  PriceLineSource,
   type IChartApi,
   type ISeriesApi,
   type CandlestickData,
@@ -13,6 +14,7 @@ import type { Candle, Timeframe } from '@shared/types'
 import { CHART_COLORS } from './chartTheme'
 import { DrawingManager } from './drawings/DrawingManager'
 import { useDrawingStore } from '@/stores/drawingStore'
+import { useChartStore } from '@/stores/chartStore'
 
 interface ChartProps {
   candles: Candle[]
@@ -22,6 +24,8 @@ interface ChartProps {
 
 /** How often to poll the current forming candle for live price updates. */
 const LIVE_POLL_MS = 5000
+/** Load older history when fewer than this many bars remain to the left. */
+const HISTORY_TRIGGER_BARS = 20
 
 function toCandlestickData(candles: Candle[]): CandlestickData[] {
   return candles.map((c) => ({
@@ -75,11 +79,25 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
       borderUpColor: CHART_COLORS.bull,
       borderDownColor: CHART_COLORS.bear,
       wickUpColor: CHART_COLORS.bull,
-      wickDownColor: CHART_COLORS.bear
+      wickDownColor: CHART_COLORS.bear,
+      // Always show the last (current/forming) bar's price on the axis, even
+      // when the latest candle is scrolled off-screen.
+      lastValueVisible: true,
+      priceLineVisible: true,
+      priceLineSource: PriceLineSource.LastBar
     })
 
     chartRef.current = chart
     seriesRef.current = series
+
+    // Lazy-load older history when the user scrolls near the left edge.
+    chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      if (!range) return
+      const barsBefore = series.barsInLogicalRange(range)?.barsBefore
+      if (barsBefore != null && barsBefore < HISTORY_TRIGGER_BARS) {
+        void useChartStore.getState().loadOlder()
+      }
+    })
 
     const store = useDrawingStore.getState()
     const manager = new DrawingManager(chart, series, container, {
@@ -112,21 +130,41 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
   // so live updates (below) never yank the user's pan/zoom.
   const fittedRef = useRef(false)
   const hasDataRef = useRef(false)
+  const prevFirstTimeRef = useRef<number | null>(null)
   useEffect(() => {
     fittedRef.current = false
     hasDataRef.current = false
+    prevFirstTimeRef.current = null
   }, [symbol, timeframe])
 
   // Push candle updates without recreating the chart.
   useEffect(() => {
     const series = seriesRef.current
-    if (!series) return
+    const chart = chartRef.current
+    if (!series || !chart) return
+    const timeScale = chart.timeScale()
+    const prevRange = timeScale.getVisibleLogicalRange()
+    const prevFirst = prevFirstTimeRef.current
+
     series.setData(toCandlestickData(candles))
     hasDataRef.current = candles.length > 0
+    const newFirst = candles[0]?.time ?? null
+
     if (candles.length > 0 && !fittedRef.current) {
-      chartRef.current?.timeScale().fitContent()
+      timeScale.fitContent()
       fittedRef.current = true
+    } else if (prevRange && prevFirst != null && newFirst != null && newFirst < prevFirst) {
+      // Older bars were prepended — shift the visible range so the same bars
+      // stay in view instead of jumping.
+      const prepended = candles.findIndex((c) => c.time >= prevFirst)
+      if (prepended > 0) {
+        timeScale.setVisibleLogicalRange({
+          from: prevRange.from + prepended,
+          to: prevRange.to + prepended
+        })
+      }
     }
+    prevFirstTimeRef.current = newFirst
   }, [candles])
 
   // Load drawings for the active symbol/timeframe.
