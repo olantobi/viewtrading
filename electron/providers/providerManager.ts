@@ -6,6 +6,7 @@ import { MockProvider } from './MockProvider'
 import { OandaProvider } from './OandaProvider'
 import { tokenStore } from '../security/tokenStore'
 import { settingsRepo } from '../db/settingsRepo'
+import { getCachedCandles } from '../cache/candleCache'
 
 const mock = new MockProvider()
 
@@ -32,7 +33,7 @@ export async function fetchCandles(
   from: number,
   to: number
 ): Promise<Candle[]> {
-  return getActiveProvider().getCandles(symbol, timeframe, from, to)
+  return getCachedCandles(getActiveProvider(), symbol, timeframe, from, to)
 }
 
 export function getProviderStatus(): ProviderStatus {
