@@ -18,12 +18,12 @@ export function closedBoundary(timeframe: Timeframe, now: number): number {
 /** Repository surface the cache depends on (injectable for tests). */
 export interface CacheRepos {
   candleRepo: {
-    read(symbol: string, timeframe: Timeframe, from: number, to: number): Candle[]
-    upsertMany(symbol: string, timeframe: Timeframe, candles: Candle[]): void
+    read(source: string, symbol: string, timeframe: Timeframe, from: number, to: number): Candle[]
+    upsertMany(source: string, symbol: string, timeframe: Timeframe, candles: Candle[]): void
   }
   syncedRangeRepo: {
-    read(symbol: string, timeframe: Timeframe): Interval[]
-    add(symbol: string, timeframe: Timeframe, ranges: Interval[]): void
+    read(source: string, symbol: string, timeframe: Timeframe): Interval[]
+    add(source: string, symbol: string, timeframe: Timeframe, ranges: Interval[]): void
   }
 }
 
@@ -41,8 +41,12 @@ export interface CacheOptions {
  * Cache-first candle access. Fetches only unsynced sub-ranges from the provider,
  * always refetches the live head, records synced windows, and serves everything
  * from SQLite. Fully offline when the requested range is already cached.
+ *
+ * `source` namespaces the cache (e.g. 'mock', 'oanda:practice') so data from
+ * different providers/environments never mixes.
  */
 export async function getCachedCandles(
+  source: string,
   provider: MarketDataProvider,
   symbol: string,
   timeframe: Timeframe,
@@ -54,7 +58,7 @@ export async function getCachedCandles(
   const { candleRepo, syncedRangeRepo } = options.repos ?? defaultRepos
 
   const boundary = closedBoundary(timeframe, now)
-  const synced = syncedRangeRepo.read(symbol, timeframe)
+  const synced = syncedRangeRepo.read(source, symbol, timeframe)
   const plans = planCacheFetches({ from, to }, synced, boundary)
 
   const syncedToRecord: Interval[] = []
@@ -63,7 +67,7 @@ export async function getCachedCandles(
   for (const plan of plans) {
     try {
       const fetched = await provider.getCandles(symbol, timeframe, plan.range.from, plan.range.to)
-      candleRepo.upsertMany(symbol, timeframe, fetched)
+      candleRepo.upsertMany(source, symbol, timeframe, fetched)
       // Record the closed window as synced even if it returned no candles —
       // weekends/holidays legitimately have none (absent != missing).
       if (plan.syncPortion) syncedToRecord.push(plan.syncPortion)
@@ -74,10 +78,10 @@ export async function getCachedCandles(
   }
 
   if (syncedToRecord.length > 0) {
-    syncedRangeRepo.add(symbol, timeframe, syncedToRecord)
+    syncedRangeRepo.add(source, symbol, timeframe, syncedToRecord)
   }
 
-  const rows = candleRepo.read(symbol, timeframe, from, to)
+  const rows = candleRepo.read(source, symbol, timeframe, from, to)
 
   // Only surface the error if we have nothing cached to show.
   if (rows.length === 0 && firstError) throw firstError

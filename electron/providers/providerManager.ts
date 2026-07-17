@@ -27,13 +27,21 @@ export function getActiveProvider(): MarketDataProvider {
   return tokenStore.has() ? oanda : mock
 }
 
+/**
+ * Cache namespace for the active provider. Mock, OANDA practice, and OANDA live
+ * each get their own cache so their data never mixes.
+ */
+export function getActiveSource(): string {
+  return tokenStore.has() ? `oanda:${getEnvironment()}` : 'mock'
+}
+
 export async function fetchCandles(
   symbol: string,
   timeframe: Timeframe,
   from: number,
   to: number
 ): Promise<Candle[]> {
-  return getCachedCandles(getActiveProvider(), symbol, timeframe, from, to)
+  return getCachedCandles(getActiveSource(), getActiveProvider(), symbol, timeframe, from, to)
 }
 
 export function getProviderStatus(): ProviderStatus {
