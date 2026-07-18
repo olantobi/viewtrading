@@ -4,9 +4,10 @@ import {
   CandlestickSeries,
   ColorType,
   CrosshairMode,
-  PriceLineSource,
+  LineStyle,
   type IChartApi,
   type ISeriesApi,
+  type IPriceLine,
   type CandlestickData,
   type UTCTimestamp
 } from 'lightweight-charts'
@@ -26,6 +27,10 @@ interface ChartProps {
 const LIVE_POLL_MS = 5000
 /** Load older history when fewer than this many bars remain to the left. */
 const HISTORY_TRIGGER_BARS = 20
+/** Bars visible on first load (recent, with the latest candle near the right). */
+const INITIAL_VISIBLE_BARS = 150
+/** Empty bars kept to the right of the latest candle. */
+const RIGHT_OFFSET_BARS = 5
 
 function toCandlestickData(candles: Candle[]): CandlestickData[] {
   return candles.map((c) => ({
@@ -47,6 +52,27 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
   const chartRef = useRef<IChartApi | null>(null)
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
   const managerRef = useRef<DrawingManager | null>(null)
+  const priceLineRef = useRef<IPriceLine | null>(null)
+
+  // Draw/update a price line at the true current price. Its axis label always
+  // shows this value (clamped to the edge when scrolled off-screen), unlike the
+  // built-in last-value label which follows the last visible bar.
+  const updateCurrentPrice = (candle: Candle): void => {
+    const series = seriesRef.current
+    if (!series) return
+    const color = candle.close >= candle.open ? CHART_COLORS.bull : CHART_COLORS.bear
+    if (priceLineRef.current) {
+      priceLineRef.current.applyOptions({ price: candle.close, color })
+    } else {
+      priceLineRef.current = series.createPriceLine({
+        price: candle.close,
+        color,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true
+      })
+    }
+  }
 
   useEffect(() => {
     const container = containerRef.current
@@ -80,11 +106,11 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
       borderDownColor: CHART_COLORS.bear,
       wickUpColor: CHART_COLORS.bull,
       wickDownColor: CHART_COLORS.bear,
-      // Always show the last (current/forming) bar's price on the axis, even
-      // when the latest candle is scrolled off-screen.
-      lastValueVisible: true,
-      priceLineVisible: true,
-      priceLineSource: PriceLineSource.LastBar
+      // Disable the built-in last-value label/price line: when scrolled back it
+      // tracks the last *visible* bar rather than the latest price. We draw our
+      // own current-price line instead (see updateCurrentPrice below).
+      lastValueVisible: false,
+      priceLineVisible: false
     })
 
     chartRef.current = chart
@@ -149,9 +175,17 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
     series.setData(toCandlestickData(candles))
     hasDataRef.current = candles.length > 0
     const newFirst = candles[0]?.time ?? null
+    const last = candles[candles.length - 1]
+    if (last) updateCurrentPrice(last)
 
     if (candles.length > 0 && !fittedRef.current) {
-      timeScale.fitContent()
+      // Show the most recent bars with the latest candle near the right edge —
+      // NOT fitContent (which zooms to all bars and would trigger history load).
+      const bars = candles.length
+      timeScale.setVisibleLogicalRange({
+        from: Math.max(0, bars - INITIAL_VISIBLE_BARS),
+        to: bars + RIGHT_OFFSET_BARS
+      })
       fittedRef.current = true
     } else if (prevRange && prevFirst != null && newFirst != null && newFirst < prevFirst) {
       // Older bars were prepended — shift the visible range so the same bars
@@ -186,6 +220,7 @@ export function Chart({ candles, symbol, timeframe }: ChartProps): JSX.Element {
           low: c.low,
           close: c.close
         })
+        updateCurrentPrice(c)
       } catch {
         // Live updates are best-effort; ignore transient failures.
       }
